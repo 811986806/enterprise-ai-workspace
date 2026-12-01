@@ -1,3 +1,4 @@
+// 初始化与后端一致的工单字数上限。
 export const messageLimit = 4_000;
 
 export type TicketDraft = {
@@ -27,6 +28,7 @@ export async function generateDraft(message: string, send: typeof fetch = fetch)
 
   let response: Response;
   try {
+    // 用原文创建 JSON 请求，交给相对路径的后端接口。
     response = await send('/api/ticket-drafts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

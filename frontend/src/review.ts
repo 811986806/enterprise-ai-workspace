@@ -10,6 +10,7 @@ export type ReviewState = {
   confirmed: ConfirmedReply | null;
 };
 
+// 初始化本页的工单、草稿、候选和确认状态。
 export const initialReview: ReviewState = {
   message: '',
   draft: '',
@@ -49,6 +50,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       return { ...state, draft: state.candidate, edited: false, candidate: null, confirmed: null };
     case 'confirm':
       if (!canConfirm(state)) return state;
+      // 用当前原文和回复创建确认快照。
       return { ...state, confirmed: { message: state.message, reply: state.draft } };
   }
 }

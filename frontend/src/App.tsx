@@ -11,7 +11,11 @@ const sampleDraft: TicketDraft = {
 
 type Analysis = { message: string; result: TicketDraft; sample: boolean };
 
+/**
+ * 本页面是售后工作台的客服操作入口。页面分别保存客户原文、模型分析、人工编辑稿和待采用的候选稿。生成时只向后端工单控制类提交原文；后端返回摘要、待补信息和回复草稿。失败时页面保留原文和人工稿；确认后展示当时的回复，原文或草稿变化时要求重新确认。页面仅使用虚构资料做演示，不持有模型密钥，不发送回复或执行换货。
+ */
 export function App() {
+  // 以空白审核状态创建页面，随后按操作更新。
   const [review, dispatch] = useReducer(reviewReducer, initialReview);
   const { message, draft, candidate, confirmed } = review;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -19,6 +23,7 @@ export function App() {
   const [error, setError] = useState('');
 
   function applyResult(result: TicketDraft, original: string, sample: boolean) {
+    // 用请求时的原文和响应创建分析记录。
     setAnalysis({ result, message: original, sample });
     dispatch({ type: 'model-draft', message: original, draft: result.replyDraft });
   }

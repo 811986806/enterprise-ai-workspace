@@ -80,6 +80,24 @@ class ChatControllerTests {
     }
 
     @Test
+    void nullArrayReturnsBadGatewayWithoutDraft() throws Exception {
+        model.response = VALID.replace("[]", "null");
+        assertInvalidModelOutput();
+    }
+
+    @Test
+    void blankReplyReturnsBadGatewayWithoutDraft() throws Exception {
+        model.response = VALID.replace("您好，我们会核实后给您回复。", "   ");
+        assertInvalidModelOutput();
+    }
+
+    @Test
+    void secondJsonDocumentReturnsBadGatewayWithoutDraft() throws Exception {
+        model.response = VALID + "{}";
+        assertInvalidModelOutput();
+    }
+
+    @Test
     void blankInputDoesNotCallModel() throws Exception {
         assertInvalidInput("  ");
     }
