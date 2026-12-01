@@ -37,10 +37,10 @@ sh ./mvnw spring-boot:run
 
 ## 健康检查
 
-应用启动后访问 `GET /api/health`。本地默认端口为 `8080`。该接口反映应用存活，返回 HTTP `200 OK`，`Content-Type` 为 `application/json`。
+应用启动后访问 `GET /api/health`。本工程端口为 `8081`。该接口反映应用存活，返回 HTTP `200 OK`，`Content-Type` 为 `application/json`。
 
 ```sh
-curl -i http://localhost:8080/api/health
+curl -i http://localhost:8081/api/health
 ```
 
 ```json
@@ -51,3 +51,18 @@ curl -i http://localhost:8080/api/health
 ```
 
 已有的 `GET /health` 继续返回 HTTP `200 OK` 和 JSON `{"status":"UP"}`。
+
+## 1.4 售后工单草稿
+
+在本仓库直接运行 Maven 的 test 生命周期即可复现课程。工单测试使用真实 Spring MVC、Spring AI ChatClient 和测试 ChatModel，不访问模型服务。
+
+POST /api/ticket-drafts 读取 customerMessage，返回 summary、missingInformation 和 replyDraft。空白或超过 4,000 个 Unicode 码点的输入返回 400，无效模型输出返回 502，等待超过 ticket-draft.timeout（默认 15s）返回 504。应用未获得唯一模型时返回 503 / MODEL_NOT_CONFIGURED，健康检查仍可用。
+
+课程中的模型替身只在测试中注入。后续课程统一使用 DeepSeek API。默认关闭真实模型。仅在需要真实验证时，在 IDEA 运行配置启用 deepseek profile，并给该运行进程设置 DEEPSEEK_API_KEY。默认模型为 deepseek-flash，可用 DEEPSEEK_MODEL 覆盖。应用等待上限为 15 秒，提供方重试上限为一次尝试。真实调用及草稿质量需单独验收。
+
+### 公开仓库与本地运行边界
+
+- DeepSeek 密钥由 Java 后端读取。优先使用进程环境变量 DEEPSEEK_API_KEY，也可使用仓库根目录下由 Git 忽略的 application-secrets.properties，其属性为 local.deepseek.api-key。请将运行工作目录设为仓库根目录。IDEA 中只保存在本机运行配置，请保持 Store as project file 关闭。前端和 HTTP 调用者不需要 DeepSeek 密钥。请勿将它写入源码、共享运行配置、截图、日志或提交。
+- 课程服务默认监听 127.0.0.1:8081；当前工单接口没有业务认证，不应在公网或反向代理后直接开放。部署前先实现调用者身份验证、权限及额度控制。
+- 工单响应设置 Cache-Control: no-store。模型异常只返回稳定错误码。运行配置关闭模型输入、输出和上游重试诊断日志。
+- 如果真实密钥曾被提交或公开，立即在 DeepSeek 后台撤销并轮换。删掉当前文件不能撤回已经公开的值。

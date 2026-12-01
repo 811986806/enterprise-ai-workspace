@@ -25,6 +25,11 @@ application-secrets.*
 .springBeans
 .sts4-cache
 
+### Local HTTP requests and launch configurations ###
+.run/
+http-client.private.env.json
+*.http.local
+
 ### IntelliJ IDEA ###
 .idea
 *.iws
