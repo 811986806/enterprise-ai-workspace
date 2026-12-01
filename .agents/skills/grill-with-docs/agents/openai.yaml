@@ -1,0 +1,5 @@
+interface:
+  display_name: "Grill with Docs"
+  short_description: "Clarify a design and prepare its documentation"
+policy:
+  allow_implicit_invocation: false
