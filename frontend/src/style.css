@@ -18,3 +18,7 @@ small,.subtle{color:#4c6071}.badge{font-size:.75rem;background:#e8f3f2;color:#24
 .error,.candidate{padding:8px 10px;border-radius:7px;background:#fff2e9;color:#8e3b16}
 hr{border:0;border-top:1px solid #e0e8ec;margin:15px 0}ul{margin:5px 0;padding-left:22px}
 @media(max-width:700px){main{padding:25px 14px}.workspace{grid-template-columns:1fr}}
+.review-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0}
+.confirmed-reply{border:1px solid #cce2df;background:#eef7f4;border-radius:8px;padding:10px 12px;margin:10px 0}
+.confirmed-reply h3{margin:0 0 4px}.reply-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.candidate details{min-width:0;flex:1 1 170px}.candidate summary{cursor:pointer}

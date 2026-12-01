@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useReducer, useState, type FormEvent } from 'react';
 import { countCharacters, generateDraft, messageLimit, type TicketDraft } from './api';
+import { canConfirm, initialReview, reviewReducer } from './review';
 
 const sampleMessage = '我们上个月买的标签打印机总是断连，订单号是 SO-1042，明早仓库要发货。能直接换一台吗？';
 const sampleDraft: TicketDraft = {
@@ -11,22 +12,15 @@ const sampleDraft: TicketDraft = {
 type Analysis = { message: string; result: TicketDraft; sample: boolean };
 
 export function App() {
-  const [message, setMessage] = useState('');
-  const [draft, setDraft] = useState('');
-  const [edited, setEdited] = useState(false);
+  const [review, dispatch] = useReducer(reviewReducer, initialReview);
+  const { message, draft, candidate, confirmed } = review;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   function applyResult(result: TicketDraft, original: string, sample: boolean) {
     setAnalysis({ result, message: original, sample });
-    if (edited) {
-      setPendingDraft(result.replyDraft);
-    } else {
-      setDraft(result.replyDraft);
-      setPendingDraft(null);
-    }
+    dispatch({ type: 'model-draft', message: original, draft: result.replyDraft });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -44,7 +38,7 @@ export function App() {
   }
 
   function loadSample() {
-    setMessage(sampleMessage);
+    dispatch({ type: 'set-message', message: sampleMessage });
     setError('');
     applyResult(sampleDraft, sampleMessage, true);
   }
@@ -54,7 +48,7 @@ export function App() {
       <header className="page-header">
         <p className="eyebrow">Enterprise AI Workspace</p>
         <h1>售后工单工作台</h1>
-        <p>整理客户问题、检查缺失信息，并审核回复草稿。</p>
+        <p>整理客户问题、检查缺失信息，并确认最终回复。</p>
       </header>
       <aside className="notice">教学演示，请勿输入真实客户资料。</aside>
       <div className="workspace">
@@ -63,7 +57,7 @@ export function App() {
             <h2><label htmlFor="customer-message">客户原文</label></h2>
             <button className="secondary" type="button" disabled={busy} onClick={loadSample}>加载虚构示例</button>
           </div>
-          <textarea id="customer-message" value={message} onChange={event => setMessage(event.target.value)}
+          <textarea id="customer-message" value={message} onChange={event => dispatch({ type: 'set-message', message: event.target.value })}
             placeholder="粘贴一段虚构的售后工单…" rows={10} disabled={busy} />
           <div className="form-footer">
             <small>{countCharacters(message).toLocaleString('zh-CN')} / {messageLimit.toLocaleString('zh-CN')} 字</small>
@@ -90,20 +84,31 @@ export function App() {
           ) : <p className="subtle">加载示例或生成草稿后，在这里查看摘要和待补信息。</p>}
           <hr />
           <h3><label htmlFor="reply-draft">回复草稿</label></h3>
-          {pendingDraft !== null && (
-            <p className="candidate"><span>已保留手工编辑，可选择替换为新草稿。</span>
-              <button type="button" className="secondary" disabled={busy} onClick={() => {
-                setDraft(pendingDraft);
-                setPendingDraft(null);
-                setEdited(false);
-              }}>采用新草稿</button>
-            </p>
+          {candidate !== null && (
+            <div className="candidate">
+              <details>
+                <summary>查看新候选草稿</summary>
+                <p className="reply-text">{candidate}</p>
+              </details>
+              <button type="button" className="secondary" disabled={busy}
+                onClick={() => dispatch({ type: 'adopt-candidate' })}>采用新草稿</button>
+            </div>
           )}
-          <textarea id="reply-draft" rows={8} value={draft} onChange={event => {
-            setDraft(event.target.value);
-            setEdited(true);
-          }} placeholder="可以直接手写回复…" disabled={busy} />
-          <small className="subtle">发送前请人工核对；本页面不会发送回复或提交换货。</small>
+          <textarea id="reply-draft" rows={8} value={draft} onChange={event =>
+            dispatch({ type: 'edit-draft', draft: event.target.value })
+          } placeholder="可以直接手写回复…" disabled={busy} />
+          <div className="review-actions">
+            <span role="status">{confirmed ? '已确认' : '待确认'}</span>
+            <button type="button" disabled={busy || !canConfirm(review)}
+              onClick={() => dispatch({ type: 'confirm' })}>确认最终回复</button>
+          </div>
+          {confirmed && (
+            <section className="confirmed-reply" aria-label="已确认的最终回复">
+              <h3>最终回复</h3>
+              <p className="reply-text">{confirmed.reply}</p>
+            </section>
+          )}
+          <small className="subtle">确认仅在当前页面有效，不会发送回复或提交换货。</small>
         </section>
       </div>
     </main>
