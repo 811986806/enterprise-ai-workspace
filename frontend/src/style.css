@@ -1,0 +1,20 @@
+:root{font:16px system-ui,sans-serif;color:#182737;background:#f3f6f8;line-height:1.55}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1140px;margin:0 auto;padding:46px 24px 60px}
+.page-header{padding-bottom:12px}.eyebrow{font-size:.8rem;color:#285e61;font-weight:700;letter-spacing:.07em}
+h1{font-size:clamp(2rem,5vw,3rem);margin:0;line-height:1.2}h2{font-size:1.12rem;margin:0}
+h3{font-size:.94rem;margin:14px 0 5px}p{margin:8px 0}
+.notice{background:#e8f3f2;border:1px solid #cce2df;color:#245952;padding:9px 13px;border-radius:8px}
+.workspace{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:17px;align-items:start}
+.panel{background:white;border:1px solid #dce5e9;border-radius:14px;padding:19px;min-width:0}
+.section-heading,.form-footer,.candidate{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+textarea{width:100%;display:block;resize:vertical;border:1px solid #b6c7ce;border-radius:8px;padding:11px;font:inherit;color:inherit;margin:10px 0}
+textarea:focus,button:focus-visible{outline:2px solid #288481;outline-offset:2px}
+button{font:inherit;font-weight:600;cursor:pointer;color:white;background:#215e60;border:1px solid #215e60;padding:7px 12px;border-radius:7px}
+button.secondary{background:white;color:#245954;border-color:#b5ceca}
+button:disabled{opacity:.65;cursor:wait}
+small,.subtle{color:#4c6071}.badge{font-size:.75rem;background:#e8f3f2;color:#245952;padding:2px 8px;border-radius:6px}
+.error,.candidate{padding:8px 10px;border-radius:7px;background:#fff2e9;color:#8e3b16}
+hr{border:0;border-top:1px solid #e0e8ec;margin:15px 0}ul{margin:5px 0;padding-left:22px}
+@media(max-width:700px){main{padding:25px 14px}.workspace{grid-template-columns:1fr}}

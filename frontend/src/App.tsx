@@ -1,0 +1,111 @@
+import { useState, type FormEvent } from 'react';
+import { countCharacters, generateDraft, messageLimit, type TicketDraft } from './api';
+
+const sampleMessage = '我们上个月买的标签打印机总是断连，订单号是 SO-1042，明早仓库要发货。能直接换一台吗？';
+const sampleDraft: TicketDraft = {
+  summary: '订单 SO-1042 的标签打印机频繁断连，影响明早发货，客户询问能否换货。',
+  missingInformation: ['设备型号', '连接方式'],
+  replyDraft: '您好，了解到断连可能影响您明早的发货。请补充设备型号和连接方式，我们会先核对订单 SO-1042 和设备情况，再告知处理方案。',
+};
+
+type Analysis = { message: string; result: TicketDraft; sample: boolean };
+
+export function App() {
+  const [message, setMessage] = useState('');
+  const [draft, setDraft] = useState('');
+  const [edited, setEdited] = useState(false);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  function applyResult(result: TicketDraft, original: string, sample: boolean) {
+    setAnalysis({ result, message: original, sample });
+    if (edited) {
+      setPendingDraft(result.replyDraft);
+    } else {
+      setDraft(result.replyDraft);
+      setPendingDraft(null);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      applyResult(await generateDraft(message), message, false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : '生成失败，请重试。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function loadSample() {
+    setMessage(sampleMessage);
+    setError('');
+    applyResult(sampleDraft, sampleMessage, true);
+  }
+
+  return (
+    <main>
+      <header className="page-header">
+        <p className="eyebrow">Enterprise AI Workspace</p>
+        <h1>售后工单工作台</h1>
+        <p>整理客户问题、检查缺失信息，并审核回复草稿。</p>
+      </header>
+      <aside className="notice">教学演示，请勿输入真实客户资料。</aside>
+      <div className="workspace">
+        <form className="panel" onSubmit={submit} aria-busy={busy}>
+          <div className="section-heading">
+            <h2><label htmlFor="customer-message">客户原文</label></h2>
+            <button className="secondary" type="button" disabled={busy} onClick={loadSample}>加载虚构示例</button>
+          </div>
+          <textarea id="customer-message" value={message} onChange={event => setMessage(event.target.value)}
+            placeholder="粘贴一段虚构的售后工单…" rows={10} disabled={busy} />
+          <div className="form-footer">
+            <small>{countCharacters(message).toLocaleString('zh-CN')} / {messageLimit.toLocaleString('zh-CN')} 字</small>
+            <button type="submit" disabled={busy}>{busy ? '生成中…' : '生成草稿'}</button>
+          </div>
+          {error && <p role="alert" className="error">{error}</p>}
+        </form>
+
+        <section className="panel results" aria-label="分析与回复">
+          <div className="section-heading">
+            <h2>工单分析</h2>
+            {analysis?.sample && <span className="badge">示例响应</span>}
+          </div>
+          {analysis ? (
+            <>
+              {analysis.message !== message && <p className="notice">此分析对应上一次提交的原文。</p>}
+              <h3>问题摘要</h3>
+              <p>{analysis.result.summary}</p>
+              <h3>待补信息</h3>
+              {analysis.result.missingInformation.length > 0 ? (
+                <ul>{analysis.result.missingInformation.map((item, index) => <li key={index}>{item}</li>)}</ul>
+              ) : <p>没有需要补充的信息。</p>}
+            </>
+          ) : <p className="subtle">加载示例或生成草稿后，在这里查看摘要和待补信息。</p>}
+          <hr />
+          <h3><label htmlFor="reply-draft">回复草稿</label></h3>
+          {pendingDraft !== null && (
+            <p className="candidate"><span>已保留手工编辑，可选择替换为新草稿。</span>
+              <button type="button" className="secondary" disabled={busy} onClick={() => {
+                setDraft(pendingDraft);
+                setPendingDraft(null);
+                setEdited(false);
+              }}>采用新草稿</button>
+            </p>
+          )}
+          <textarea id="reply-draft" rows={8} value={draft} onChange={event => {
+            setDraft(event.target.value);
+            setEdited(true);
+          }} placeholder="可以直接手写回复…" disabled={busy} />
+          <small className="subtle">发送前请人工核对；本页面不会发送回复或提交换货。</small>
+        </section>
+      </div>
+    </main>
+  );
+}
