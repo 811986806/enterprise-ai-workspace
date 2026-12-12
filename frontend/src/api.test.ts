@@ -24,11 +24,20 @@ test('validates code points and avoids network on blank input', async () => {
   assert.equal(called, false);
 });
 
-for (const [status, label] of [[400, /检查工单原文/], [502, /生成失败/], [503, /模型未启用/], [504, /生成超时/]] as const) {
+for (const [status, label] of [
+  [400, /检查工单原文/], [413, /请求内容过大/], [415, /请求格式不受支持/],
+  [502, /生成失败/], [503, /模型未启用/], [504, /生成超时/],
+] as const) {
   test('maps HTTP ' + status + ' to a safe local message', async () => {
     await assert.rejects(generateDraft('虚构工单', async () => new Response('internal detail', { status })), label);
   });
 }
+
+test('distinguishes busy from disabled without exposing server detail', async () => {
+  await assert.rejects(generateDraft('虚构工单', async () =>
+    Response.json({ code: 'MODEL_BUSY', detail: 'internal detail' }, { status: 503 })),
+  { message: '模型正在处理其他工单，请稍后重试。你的原文和草稿仍然保留。' });
+});
 
 test('rejects an incomplete success response', async () => {
   await assert.rejects(generateDraft('虚构工单', async () => Response.json({ summary: '缺字段' })), /生成失败/);

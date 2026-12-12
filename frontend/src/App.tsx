@@ -1,6 +1,6 @@
 import { useReducer, useState, type FormEvent } from 'react';
-import { countCharacters, generateDraft, messageLimit, type TicketDraft } from './api';
-import { canConfirm, initialReview, reviewReducer } from './review';
+import { countCharacters, generateDraft, messageLimit, validateMessage, type TicketDraft } from './api';
+import { canConfirm, hasPreservedDraft, initialReview, reviewReducer } from './review';
 
 const sampleMessage = '我们上个月买的标签打印机总是断连，订单号是 SO-1042，明早仓库要发货。能直接换一台吗？';
 const sampleDraft: TicketDraft = {
@@ -12,12 +12,13 @@ const sampleDraft: TicketDraft = {
 type Analysis = { message: string; result: TicketDraft; sample: boolean };
 
 /**
- * 本页面是售后工作台的客服操作入口。页面分别保存客户原文、模型分析、人工编辑稿和待采用的候选稿。生成时只向后端工单控制类提交原文；后端返回摘要、待补信息和回复草稿。失败时页面保留原文和人工稿；确认后展示当时的回复，原文或草稿变化时要求重新确认。页面仅使用虚构资料做演示，不持有模型密钥，不发送回复或执行换货。
+ * 本页面是售后工作台的客服操作入口。页面分别保存客户原文、模型分析、人工编辑稿和待采用的候选稿。后端接收原文并返回摘要、待补信息和回复草稿。原文修改后，旧草稿保留并显示来源，需审核或采用新候选后才能确认。确认后展示当时的回复。页面仅使用虚构资料做演示，不持有模型密钥，不发送回复或执行换货。
  */
 export function App() {
   // 以空白审核状态创建页面，随后按操作更新。
   const [review, dispatch] = useReducer(reviewReducer, initialReview);
-  const { message, draft, candidate, confirmed } = review;
+  const { message, draft, draftSource, candidate, confirmed } = review;
+  const preserved = hasPreservedDraft(review);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -89,6 +90,17 @@ export function App() {
           ) : <p className="subtle">加载示例或生成草稿后，在这里查看摘要和待补信息。</p>}
           <hr />
           <h3><label htmlFor="reply-draft">回复草稿</label></h3>
+          {preserved && (
+            <div className="notice">
+              <p>这份草稿来自修改前的原文。请核对后确认沿用，或采用新候选。</p>
+              <details>
+                <summary>查看旧稿对应的原文</summary>
+                <p className="reply-text">{draftSource || '起草时未填写原文。'}</p>
+              </details>
+              <button className="secondary" type="button" disabled={busy || validateMessage(message) !== null}
+                onClick={() => dispatch({ type: 'review-preserved' })}>审核并沿用旧稿</button>
+            </div>
+          )}
           {candidate !== null && (
             <div className="candidate">
               <details>

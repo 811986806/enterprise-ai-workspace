@@ -9,6 +9,8 @@ export type TicketDraft = {
 
 const labels: Record<number, string> = {
   400: '请检查工单原文，内容不能为空或超过 4,000 字。',
+  413: '请求内容过大，请缩短工单原文。',
+  415: '请求格式不受支持，请重新打开页面后重试。',
   502: '生成失败。你可以重试，或继续手写回复。',
   503: '模型未启用，可以继续手写回复。',
   504: '生成超时。你可以重试，或继续手写回复。',
@@ -38,7 +40,15 @@ export async function generateDraft(message: string, send: typeof fetch = fetch)
     throw new Error('无法连接后端。你的原文和草稿仍然保留。');
   }
 
-  if (!response.ok) throw new Error(labels[response.status] ?? '服务暂不可用，请稍后重试。');
+  if (!response.ok) {
+    if (response.status === 503) {
+      const error: unknown = await response.json().catch(() => null);
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'MODEL_BUSY') {
+        throw new Error('模型正在处理其他工单，请稍后重试。你的原文和草稿仍然保留。');
+      }
+    }
+    throw new Error(labels[response.status] ?? '服务暂不可用，请稍后重试。');
+  }
 
   let result: unknown;
   try {

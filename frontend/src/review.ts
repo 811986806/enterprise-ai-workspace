@@ -5,6 +5,7 @@ type ConfirmedReply = Readonly<{ message: string; reply: string }>;
 export type ReviewState = {
   message: string;
   draft: string;
+  draftSource: string | null;
   edited: boolean;
   candidate: string | null;
   confirmed: ConfirmedReply | null;
@@ -14,6 +15,7 @@ export type ReviewState = {
 export const initialReview: ReviewState = {
   message: '',
   draft: '',
+  draftSource: null,
   edited: false,
   candidate: null,
   confirmed: null,
@@ -24,10 +26,16 @@ type ReviewAction =
   | { type: 'edit-draft'; draft: string }
   | { type: 'model-draft'; message: string; draft: string }
   | { type: 'adopt-candidate' }
+  | { type: 'review-preserved' }
   | { type: 'confirm' };
 
+export function hasPreservedDraft(state: ReviewState): boolean {
+  return state.draftSource !== null && state.draftSource !== state.message && state.draft.trim().length > 0;
+}
+
 export function canConfirm(state: ReviewState): boolean {
-  return !state.confirmed && !validateMessage(state.message) && state.draft.trim().length > 0;
+  return !state.confirmed && state.draftSource === state.message
+    && !validateMessage(state.message) && state.draft.trim().length > 0;
 }
 
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
@@ -40,14 +48,20 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       };
     case 'edit-draft':
       if (action.draft === state.draft) return state;
-      return { ...state, draft: action.draft, edited: true, confirmed: null };
+      return {
+        ...state, draft: action.draft, edited: true, confirmed: null,
+        draftSource: action.draft.trim() ? state.draftSource ?? state.message : null,
+      };
     case 'model-draft':
       if (action.message !== state.message) return state;
-      if (state.edited || state.confirmed) return { ...state, candidate: action.draft };
-      return { ...state, draft: action.draft, candidate: null };
+      if (state.edited || state.confirmed || hasPreservedDraft(state)) return { ...state, candidate: action.draft };
+      return { ...state, draft: action.draft, draftSource: action.message, candidate: null };
     case 'adopt-candidate':
       if (state.candidate === null) return state;
-      return { ...state, draft: state.candidate, edited: false, candidate: null, confirmed: null };
+      return { ...state, draft: state.candidate, draftSource: state.message, edited: false, candidate: null, confirmed: null };
+    case 'review-preserved':
+      if (!hasPreservedDraft(state) || validateMessage(state.message)) return state;
+      return { ...state, draftSource: state.message, edited: true };
     case 'confirm':
       if (!canConfirm(state)) return state;
       // 用当前原文和回复创建确认快照。

@@ -6,10 +6,11 @@
 
 | 路径 | 用途 |
 | --- | --- |
-| `src/main/java/com/workspace/backend/` | 应用入口和 HTTP 接口 |
+| `src/main/java/com/workspace/backend/` | 应用入口、工单 HTTP 接口、模型适配与草稿解析 |
 | `src/main/resources/application.properties` | 应用配置 |
 | `src/test/java/com/workspace/backend/` | Spring 上下文和 MVC 测试 |
 | `.mvn/wrapper/` | Maven 3.10.2 发行版配置 |
+| `frontend/` | React 工单页面、单元测试和浏览器回归测试 |
 
 ## 运行和测试
 
@@ -35,6 +36,14 @@ sh ./mvnw clean verify
 sh ./mvnw spring-boot:run
 ```
 
+## 工程质量基线
+
+从干净检出运行 [质量基线工作流](.github/workflows/quality-baseline.yml)，或在仓库根目录执行 `node scripts/verify-baseline.mjs`。验收版本为 Temurin JDK 21.0.13.1、Node 26.13.1 和 npm 11.20.0。脚本运行 Maven `clean verify`、`npm ci`、前端单元测试、生产构建及浏览器回归，模型请求均使用测试替身。
+
+本机浏览器回归可使用已安装的 Edge。在 PowerShell 中先设置 `$env:PLAYWRIGHT_CHANNEL = 'msedge'`。使用 Playwright 自带 Chromium 时，先在 `frontend/` 执行 `npm ci` 和 `npx playwright install chromium`，然后回到仓库根目录运行基线。
+
+通过后，`target/baseline/build.json` 记录 Git 提交号、工作树状态、输入摘要和工具版本。校验值存于 `target/baseline/SHA256SUMS`。报告包含 Surefire XML、前端 TAP 和浏览器 JUnit XML。交付产物为 `target/backend-0.0.1-SNAPSHOT.jar` 与 `frontend/dist/`。带有未提交变更的本地运行会被标记为 `dirty`。
+
 ## 健康检查
 
 应用启动后访问 `GET /api/health`。本工程端口为 `8081`。该接口反映应用存活，返回 HTTP `200 OK`，`Content-Type` 为 `application/json`。
@@ -56,9 +65,18 @@ curl -i http://localhost:8081/api/health
 
 在本仓库直接运行 Maven 的 test 生命周期即可复现课程。工单测试使用真实 Spring MVC、Spring AI ChatClient 和测试 ChatModel，不访问模型服务。
 
-POST /api/ticket-drafts 读取 customerMessage，返回 summary、missingInformation 和 replyDraft。空白或超过 4,000 个 Unicode 码点的输入返回 400，无效模型输出返回 502，等待超过 ticket-draft.timeout（默认 15s）返回 504。应用未获得唯一模型时返回 503 / MODEL_NOT_CONFIGURED，健康检查仍可用。
+`POST /api/ticket-drafts` 读取 JSON 中的 `customerMessage`，返回 `summary`、`missingInformation` 和 `replyDraft`。请求体在解析前限制为 64 KiB，适用于固定长度和分块请求。
 
-课程中的模型替身只在测试中注入。后续课程统一使用 DeepSeek API。默认关闭真实模型。仅在需要真实验证时，在 IDEA 运行配置启用 deepseek profile，并给该运行进程设置 DEEPSEEK_API_KEY。默认模型为 deepseek-flash，可用 DEEPSEEK_MODEL 覆盖。应用等待上限为 15 秒，提供方重试上限为一次尝试。真实调用及草稿质量需单独验收。
+| HTTP | 错误码 | 含义 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` / `INVALID_CUSTOMER_MESSAGE` | JSON 无效或原文为空白、超过 4,000 个 Unicode 码点 |
+| 413 | `REQUEST_TOO_LARGE` | 请求体超过 64 KiB |
+| 415 | `UNSUPPORTED_REQUEST_MEDIA_TYPE` | 请求媒体类型不受支持 |
+| 502 | `MODEL_REQUEST_FAILED` / `MODEL_OUTPUT_INVALID` | 上游请求失败或返回无效草稿 |
+| 503 | `MODEL_NOT_CONFIGURED` / `MODEL_BUSY` | 应用未获得唯一模型，或模型并发已满 |
+| 504 | `MODEL_TIMEOUT` | 达到应用等待上限 |
+
+课程中的模型替身只在测试中注入。默认关闭真实模型。仅在批准真实验证后，在 IDEA 运行配置启用 `deepseek` profile，并给该运行进程设置 `DEEPSEEK_API_KEY`。默认模型为 `deepseek-flash`，可用 `DEEPSEEK_MODEL` 覆盖。应用等待上限 `ticket-draft.timeout` 默认为 15 秒，`ticket-draft.max-concurrent-calls` 默认每进程 4 路。满额立即返回 503。取消后仍在运行的本地调用会继续占用名额，直至调用退出。DeepSeek profile 单次尝试，连接超时 3 秒、读取超时 15 秒。
 
 ### 公开仓库与本地运行边界
 
@@ -66,6 +84,12 @@ POST /api/ticket-drafts 读取 customerMessage，返回 summary、missingInforma
 - 课程服务默认监听 127.0.0.1:8081；当前工单接口没有业务认证，不应在公网或反向代理后直接开放。部署前先实现调用者身份验证、权限及额度控制。
 - 工单响应设置 Cache-Control: no-store。模型异常只返回稳定错误码。运行配置关闭模型输入、输出和上游重试诊断日志。
 - 如果真实密钥曾被提交或公开，立即在 DeepSeek 后台撤销并轮换。删掉当前文件不能撤回已经公开的值。
+
+### 真实模型启用验收
+
+- 使用虚构工单单独验收供应商连接、超时取消行为、事实正确性、紧急时限与承诺边界，并记录费用预算。
+- 真实数据或共享部署前，验收调用者身份、工单级授权、用户或租户额度以及数据最小化。使用含虚构敏感标记的输入检查应用、代理和观测日志，确认原文、草稿和凭证均未被记录。
+- 当前离线基线覆盖请求大小、错误契约和并发保护。供应商端的取消、真实草稿质量以及共享环境权限需要单独验收。
 
 ## 1.5 React 工单页面
 
@@ -78,4 +102,4 @@ POST /api/ticket-drafts 读取 customerMessage，返回 summary、missingInforma
 
 ## 1.6 人工确认最终回复
 
-加载虚构示例，编辑回复，点击「确认最终回复」。页面显示确认当时的文字。修改原文或回复会恢复待确认。再次生成时，已确认或人工修改的回复会保留，可预览并主动采用新候选。确认仅保留在当前页面，刷新后清除，不发送回复或提交换货。
+加载虚构示例，编辑回复，点击「确认最终回复」。修改回复会恢复待确认。修改原文后，旧稿仍留在编辑器，可展开查看它对应的原文。先点「审核并沿用旧稿」，或生成后主动采用新候选，再确认最终回复。确认仅保留在当前页面，刷新后清除，不发送回复或提交换货。

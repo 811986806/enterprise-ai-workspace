@@ -1,0 +1,51 @@
+name: Quality baseline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Select the package manager version
+        run: npm install --global "$(node -p "require('./frontend/package.json').packageManager")"
+      - name: Verify and build without a model service
+        env:
+          BASELINE_INSTALL_BROWSER: '1'
+        run: node scripts/verify-baseline.mjs
+      - name: Save test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/baseline/frontend-tests.tap
+            frontend/test-results/e2e.xml
+      - name: Save verified deliverables
+        uses: actions/upload-artifact@v7
+        with:
+          name: verified-deliverables
+          if-no-files-found: error
+          path: |
+            target/*.jar
+            frontend/dist/
+            target/baseline/build.json
+            target/baseline/SHA256SUMS

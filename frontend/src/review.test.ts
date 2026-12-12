@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canConfirm, initialReview, reviewReducer } from './review.ts';
+import { canConfirm, hasPreservedDraft, initialReview, reviewReducer } from './review.ts';
 
 const message = 'SO-1042 打印机断连，明早要发货。';
 const manual = '您好，我们核实后会告知处理方案。';
@@ -36,7 +36,32 @@ test('editing the source removes confirmation and stale candidates without erasi
   assert.equal(changed.confirmed, null);
   assert.equal(changed.candidate, null);
   assert.equal(changed.draft, manual);
+  assert.equal(changed.draftSource, message);
+  assert.equal(canConfirm(changed), false);
   assert.equal(reviewReducer(changed, { type: 'model-draft', message, draft: revised }), changed);
+});
+
+test('preserved draft requires explicit review against the current source before confirmation', () => {
+  const newMessage = message + '补充了型号。';
+  const changed = reviewReducer(confirmed, { type: 'set-message', message: newMessage });
+  const edited = reviewReducer(changed, { type: 'edit-draft', draft: revised });
+  assert.equal(hasPreservedDraft(edited), true);
+  assert.equal(canConfirm(edited), false);
+  assert.equal(reviewReducer(edited, { type: 'confirm' }), edited);
+  const reviewed = reviewReducer(edited, { type: 'review-preserved' });
+  assert.equal(canConfirm(reviewed), true);
+  assert.deepEqual(reviewReducer(reviewed, { type: 'confirm' }).confirmed, { message: newMessage, reply: revised });
+});
+
+test('adopting a candidate binds it to the updated source', () => {
+  const newMessage = message + '补充了型号。';
+  const changed = reviewReducer(confirmed, { type: 'set-message', message: newMessage });
+  const generated = reviewReducer(changed, { type: 'model-draft', message: newMessage, draft: revised });
+  assert.equal(generated.draft, manual);
+  assert.equal(canConfirm(generated), false);
+  const adopted = reviewReducer(generated, { type: 'adopt-candidate' });
+  assert.equal(adopted.draftSource, newMessage);
+  assert.deepEqual(reviewReducer(adopted, { type: 'confirm' }).confirmed, { message: newMessage, reply: revised });
 });
 
 test('new candidate leaves confirmed content unchanged until adopted', () => {

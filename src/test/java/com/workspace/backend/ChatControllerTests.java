@@ -1,6 +1,7 @@
 package com.workspace.backend;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -48,6 +49,8 @@ class ChatControllerTests {
         model.slow = false;
         model.prompt = null;
         model.failure = null;
+        model.entered = null;
+        model.release = null;
     }
 
     @Test
@@ -174,12 +177,27 @@ class ChatControllerTests {
         volatile boolean slow;
         volatile RuntimeException failure;
         volatile Prompt prompt;
+        volatile CountDownLatch entered;
+        volatile CountDownLatch release;
 
         @Override
         public ChatResponse call(Prompt prompt) {
             this.prompt = prompt;
             calls.incrementAndGet();
             if (failure != null) throw failure;
+            var blocked = release;
+            if (blocked != null) {
+                entered.countDown();
+                boolean waiting = true;
+                while (waiting) {
+                    try {
+                        blocked.await();
+                        waiting = false;
+                    } catch (InterruptedException ignored) {
+                        // 模拟收到取消信号后仍在处理的上游。
+                    }
+                }
+            }
             if (slow) {
                 try {
                     Thread.sleep(5_000);
