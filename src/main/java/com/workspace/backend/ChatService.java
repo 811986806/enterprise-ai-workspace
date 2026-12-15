@@ -80,7 +80,10 @@ class ChatService {
             throw new DraftFailure(Failure.MODEL_REQUEST_FAILED);
         }
         try {
-            return TicketDraftParser.parse(output);
+            // 解析后校验缺项上限，违规草稿沿用输出错误。
+            var draft = TicketDraftParser.parse(output);
+            TicketDraftValidator.validate(draft);
+            return draft;
         } catch (IllegalArgumentException ex) {
             throw new DraftFailure(Failure.MODEL_OUTPUT_INVALID);
         }
