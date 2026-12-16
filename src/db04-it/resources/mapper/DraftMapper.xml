@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.workspace.backend.db04.mapper.DraftMapper">
+    <resultMap id="Draft" type="com.workspace.backend.db04.mapper.DraftMapper$Draft">
+        <constructor>
+            <arg column="org_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="ticket_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="draft_no" javaType="_int"/>
+            <arg column="ticket_rev" javaType="_int"/>
+            <arg column="kind" javaType="string"/>
+            <arg column="body" javaType="string"/>
+            <arg column="parent_no" javaType="int"/>
+            <arg column="actor_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="Review" type="com.workspace.backend.db04.mapper.DraftMapper$Review">
+        <constructor>
+            <arg column="org_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="ticket_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="review_no" javaType="_int"/>
+            <arg column="ticket_rev" javaType="_int"/>
+            <arg column="draft_no" javaType="_int"/>
+            <arg column="decision" javaType="string"/>
+            <arg column="actor_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="reason" javaType="string"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="key">org_id=#{org} AND ticket_id=#{ticket}</sql>
+    <sql id="fields">org_id,ticket_id,draft_no,ticket_rev,kind,body,parent_no,actor_id</sql>
+    <!-- 与工单 CAS 互斥，等待结束后另发查询取得新快照，不修改根令牌。 -->
+    <select id="lockRoot" resultType="int" useCache="false" flushCache="true">
+        SELECT 1 FROM desk.tickets WHERE <include refid="key"/> FOR UPDATE
+    </select>
+    <select id="draftHead" resultType="int">
+        SELECT coalesce(max(draft_no),0) FROM desk.draft_versions WHERE <include refid="key"/>
+    </select>
+    <select id="reviewHead" resultType="int">
+        SELECT coalesce(max(review_no),0) FROM desk.review_records WHERE <include refid="key"/>
+    </select>
+    <select id="manualHead" resultMap="Draft">
+        SELECT <include refid="fields"/>,created_at FROM desk.draft_versions
+        WHERE <include refid="key"/> AND ticket_rev=#{rev} AND kind &lt;&gt; 'candidate'
+        ORDER BY draft_no DESC LIMIT 1
+    </select>
+    <select id="source" resultMap="Draft">
+        SELECT <include refid="fields"/>,created_at FROM desk.draft_versions
+        WHERE <include refid="key"/> AND draft_no=#{number}
+    </select>
+    <select id="decided" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM desk.review_records WHERE <include refid="key"/> AND draft_no=#{number})
+    </select>
+    <insert id="insertDraft">
+        INSERT INTO desk.draft_versions (<include refid="fields"/>)
+        VALUES (#{org},#{ticket},#{number},#{revision},#{kind},#{body},#{parent,jdbcType=INTEGER},#{author})
+    </insert>
+    <insert id="insertReview">
+        INSERT INTO desk.review_records (org_id,ticket_id,review_no,ticket_rev,draft_no,decision,actor_id,reason)
+        VALUES (#{org},#{ticket},#{number},#{revision},#{draft},#{decision},#{reviewer},#{reason})
+    </insert>
+    <select id="drafts" resultMap="Draft">
+        SELECT <include refid="fields"/>,created_at FROM desk.draft_versions
+        WHERE <include refid="key"/> ORDER BY draft_no
+    </select>
+    <select id="reviews" resultMap="Review">
+        SELECT org_id,ticket_id,review_no,ticket_rev,draft_no,decision,actor_id,reason,created_at
+        FROM desk.review_records WHERE <include refid="key"/> ORDER BY review_no
+    </select>
+</mapper>

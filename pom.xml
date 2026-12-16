@@ -31,6 +31,8 @@
 	<properties>
 		<!-- 使用 Java 二十一作为编译基线。 -->
 		<java.version>21</java.version>
+		<!-- 专项构建切换独立目录，避免测试类残留影响默认启动。 -->
+		<workspace.build.directory>${project.basedir}/target</workspace.build.directory>
 	</properties>
 
 	<!-- 引入 Spring AI 物料清单，统一管理其模块版本。 -->
@@ -72,6 +74,7 @@
 
 	<!-- 将 Java 后端打包为可执行 JAR。 -->
 	<build>
+		<directory>${workspace.build.directory}</directory>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
@@ -79,5 +82,59 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<!-- 仅显式启用数据库切片时解析测试依赖和专项源码。 -->
+	<profiles>
+		<profile>
+			<id>db04-it</id>
+			<properties>
+				<workspace.build.directory>${project.basedir}/target/db04-it</workspace.build.directory>
+			</properties>
+			<dependencies>
+				<dependency>
+					<groupId>com.baomidou</groupId>
+					<artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+					<version>3.5.19</version>
+					<scope>test</scope>
+				</dependency>
+				<dependency>
+					<groupId>org.postgresql</groupId>
+					<artifactId>postgresql</artifactId>
+					<scope>test</scope>
+				</dependency>
+			</dependencies>
+			<build>
+				<testResources>
+					<testResource><directory>src/test/resources</directory></testResource>
+					<testResource><directory>src/db04-it/resources</directory></testResource>
+				</testResources>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>build-helper-maven-plugin</artifactId>
+						<version>3.6.1</version>
+						<executions>
+							<execution>
+								<id>database-tests</id>
+								<phase>generate-test-sources</phase>
+								<goals><goal>add-test-source</goal></goals>
+								<configuration>
+									<sources><source>src/db04-it/java</source></sources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<includes><include>**/PostgresPersistenceTests.java</include></includes>
+							<failIfNoTests>true</failIfNoTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

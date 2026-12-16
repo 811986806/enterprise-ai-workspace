@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.workspace.backend.db04.mapper.TicketVersionMapper">
+    <resultMap id="row" type="com.workspace.backend.db04.mapper.TicketVersionMapper$Row">
+        <constructor>
+            <arg column="org_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="ticket_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="rev" javaType="_int"/>
+            <arg column="raw_message" javaType="string"/>
+            <arg column="source_rev" javaType="_int"/>
+            <arg column="customer_claim" javaType="string"/>
+            <arg column="model_claim" javaType="string"/>
+            <arg column="order_claim" javaType="string"/>
+            <arg column="site_claim" javaType="string"/>
+            <arg column="assignee_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="state" javaType="string"/>
+            <arg column="reason" javaType="string"/>
+            <arg column="actor_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+    <insert id="appendFirst">
+        INSERT INTO desk.ticket_versions
+            (org_id, ticket_id, rev, raw_message, source_rev, state, reason, actor_id)
+        VALUES (#{org}, #{id}, 1, #{message}, 1, 'open', #{reason}, #{actor})
+    </insert>
+    <insert id="appendNext">
+        INSERT INTO desk.ticket_versions
+          (org_id, ticket_id, rev, raw_message, source_rev, customer_claim, model_claim,
+           order_claim, site_claim, assignee_id, state, reason, actor_id)
+        VALUES (#{prior.org}, #{prior.id}, #{rev}, #{message}, #{source},
+                #{prior.customer,jdbcType=VARCHAR}, #{prior.model,jdbcType=VARCHAR},
+                #{prior.orderClaim,jdbcType=VARCHAR}, #{prior.site,jdbcType=VARCHAR},
+                NULL, #{prior.state}, #{reason}, #{actor})
+    </insert>
+    <sql id="fields">
+        org_id, ticket_id, rev, raw_message, source_rev, customer_claim, model_claim,
+        order_claim, site_claim, assignee_id, state, reason, actor_id, created_at
+    </sql>
+    <select id="history" resultMap="row">
+        SELECT <include refid="fields"/>
+        FROM desk.ticket_versions WHERE org_id=#{org} AND ticket_id=#{id} ORDER BY rev
+    </select>
+    <select id="revision" resultMap="row">
+        SELECT <include refid="fields"/> FROM desk.ticket_versions
+        WHERE org_id=#{org} AND ticket_id=#{id} AND rev=#{rev}
+    </select>
+    <select id="latest" resultMap="row">
+        SELECT <include refid="fields"/> FROM desk.ticket_versions
+        WHERE org_id=#{org} AND ticket_id=#{id} ORDER BY rev DESC LIMIT 1
+    </select>
+</mapper>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.workspace.backend.db04.mapper.MemberMapper">
+    <resultMap id="row" type="com.workspace.backend.db04.mapper.MemberMapper$Row">
+        <constructor>
+            <arg column="member_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="role_code" javaType="string"/>
+            <arg column="enabled" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+    <select id="bind" resultType="string" useCache="false">
+        SELECT pg_catalog.set_config('eda.org', #{org}, true)
+    </select>
+    <select id="resolve" resultMap="row">
+        SELECT m.member_id, m.role_code, m.enabled
+        FROM desk.members m JOIN desk.organizations o ON o.org_id=m.org_id
+        WHERE m.org_id=#{org} AND m.issuer='db04' AND m.subject_id=#{subject}
+          AND m.enabled AND o.enabled
+    </select>
+    <select id="lock" resultType="boolean" useCache="false">
+        SELECT desk.lock_identity(#{org}, #{actor}, NULL::uuid)
+    </select>
+    <select id="backendPid" resultType="int" useCache="false">
+        SELECT pg_backend_pid()
+    </select>
+</mapper>

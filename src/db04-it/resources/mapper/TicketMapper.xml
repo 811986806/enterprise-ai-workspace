@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.workspace.backend.db04.mapper.TicketMapper">
+    <resultMap id="row" type="com.workspace.backend.db04.mapper.TicketMapper$Row">
+        <constructor>
+            <arg column="org_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="ticket_id" javaType="java.util.UUID" typeHandler="org.apache.ibatis.type.ObjectTypeHandler"/>
+            <arg column="ticket_no" javaType="string"/>
+            <arg column="first_rev" javaType="_int"/>
+            <arg column="lock_rev" javaType="_long"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="fields">org_id, ticket_id, ticket_no, first_rev, lock_rev, created_at</sql>
+    <select id="create" resultMap="row" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO desk.tickets (org_id, ticket_no) VALUES (#{org}, #{number})
+        RETURNING <include refid="fields"/>
+    </select>
+    <select id="find" resultMap="row">
+        SELECT <include refid="fields"/> FROM desk.tickets WHERE org_id=#{org} AND ticket_id=#{id}
+    </select>
+    <select id="findStable" resultMap="row">
+        SELECT <include refid="fields"/> FROM desk.tickets
+        WHERE org_id=#{org} AND ticket_id=#{id} FOR SHARE
+    </select>
+    <update id="advanceLock">
+        UPDATE desk.tickets SET lock_rev=lock_rev+1
+        WHERE org_id=#{org} AND ticket_id=#{id} AND lock_rev=#{expectedLock}
+    </update>
+</mapper>
